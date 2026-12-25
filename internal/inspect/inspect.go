@@ -99,6 +99,9 @@ func Request(f chat.Format, body []byte) (*Info, error) {
 		var t float64
 		in.Zero = json.Unmarshal(v, &t) == nil && t == 0
 	}
+	// Features that run code or search the web have come as new members of the
+	// request, and more will. So only members that are known to cost nothing extra
+	// count as priced.
 	if f == chat.Anthropic {
 		in.anthropic()
 	} else {
@@ -155,11 +158,6 @@ func (in *Info) member(name string) jsontext.Value {
 	return nil
 }
 
-func (in *Info) present(name string) bool {
-	v := in.member(name)
-	return v != nil && v.Kind() != 'n'
-}
-
 func (in *Info) unpriced(name string) {
 	if !slices.Contains(in.Unpriced, name) {
 		in.Unpriced = append(in.Unpriced, name)
@@ -186,9 +184,6 @@ type looseURL struct {
 }
 
 func (in *Info) anthropic() {
-	// The first beta features that ran code or fetched pages came as members of
-	// the request, and newer ones may again. So only what is known to be free of
-	// extra cost passes.
 	for _, m := range in.members {
 		switch m.name {
 		case "model", "messages", "max_tokens", "system", "stream", "temperature", "top_p", "top_k", "stop_sequences", "thinking",
@@ -240,23 +235,30 @@ func (in *Info) anthropicTools(v jsontext.Value) {
 }
 
 func (in *Info) openai() {
-	for _, name := range []string{"audio", "web_search_options", "prediction", "moderation"} {
-		if in.present(name) {
-			in.unpriced(name)
-		}
-	}
-	if v := in.member("modalities"); v != nil && bytes.Contains(v, []byte("audio")) {
-		in.unpriced("modalities")
-	}
-	if v := in.member("service_tier"); v != nil {
-		switch string(v) {
-		case "null", `"auto"`, `"default"`, `"flex"`:
+	for _, m := range in.members {
+		v := jsontext.Value(in.body[m.start:m.end])
+		switch m.name {
+		case "model", "messages", "max_tokens", "max_completion_tokens", "n", "stream", "stream_options", "temperature", "top_p", "stop", "seed",
+			"tools", "tool_choice", "parallel_tool_calls", "functions", "function_call", "response_format", "reasoning_effort", "verbosity",
+			"frequency_penalty", "presence_penalty", "logit_bias", "logprobs", "top_logprobs", "metadata", "store", "user", "safety_identifier",
+			"prompt_cache_key", "prompt_cache_retention":
+		case "modalities":
+			if bytes.Contains(v, []byte("audio")) {
+				in.unpriced(m.name)
+			}
+		case "service_tier":
+			switch string(v) {
+			case "null", `"auto"`, `"default"`, `"flex"`:
+			default:
+				in.unpriced(m.name)
+			}
+		case "prompt_cache_options":
+			in.LongCache = bytes.Contains(v, []byte(`"ttl"`)) && !bytes.Contains(v, []byte(`"30m"`))
 		default:
-			in.unpriced("service_tier")
+			if v.Kind() != 'n' {
+				in.unpriced(m.name)
+			}
 		}
-	}
-	if v := in.member("prompt_cache_options"); v != nil && bytes.Contains(v, []byte(`"ttl"`)) && !bytes.Contains(v, []byte(`"30m"`)) {
-		in.LongCache = true
 	}
 	in.messages()
 }

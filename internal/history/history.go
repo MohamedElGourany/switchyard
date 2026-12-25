@@ -30,6 +30,7 @@ const (
 	Refused     Outcome = "refused"     // a limit, a budget or a request that cannot be sent
 	Canceled    Outcome = "canceled"    // the client went away
 	Superseded  Outcome = "superseded"  // another attempt was faster
+	Skipped     Outcome = "skipped"     // the model was not asked, because it needed a pause
 	Interrupted Outcome = "interrupted" // Switchyard itself stopped
 )
 

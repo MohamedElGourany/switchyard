@@ -95,7 +95,7 @@ func TestUnpriced(t *testing.T) {
 		{chat.Anthropic, `"tools":[{"name":"f"},{"type":"custom","name":"g"},{"type":"bash_20250124"}],"thinking":{},"speed":"standard","service_tier":"auto"`, nil},
 		{chat.Anthropic, `"tools":[{"type":"web_search_20260318"}],"speed":"fast","mcp_servers":[{}],"container":null`, []string{"tools: web_search_20260318", "speed", "mcp_servers"}},
 		{chat.OpenAI, `"seed":1,"service_tier":"flex","modalities":["text"]`, nil},
-		{chat.OpenAI, `"service_tier":"priority","web_search_options":{},"modalities":["text","audio"],"audio":{},"prediction":{}`, []string{"audio", "web_search_options", "prediction", "modalities", "service_tier"}},
+		{chat.OpenAI, `"service_tier":"priority","web_search_options":{},"modalities":["text","audio"],"audio":{},"prediction":{}`, []string{"service_tier", "web_search_options", "modalities", "audio", "prediction"}},
 	} {
 		in := look(t, tc.f, `{"model":"m",`+tc.more+`}`)
 		if !slices.Equal(in.Unpriced, tc.want) {

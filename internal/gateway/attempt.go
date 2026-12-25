@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net/http"
 	"net/http/httptrace"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -47,6 +48,7 @@ type failure struct {
 	// The answer of the upstream, for clients that speak the same format.
 	status int
 	body   []byte
+	format chat.Format
 }
 
 func failed(kind chat.FaultKind, format string, args ...any) *failure {
@@ -67,6 +69,7 @@ type attempt struct {
 	tell   func(time.Time, limit.Result) // the breaker
 	hold   *budget.Hold
 	sent   atomic.Bool
+	begun  atomic.Bool // the client has a part of the answer
 
 	fail  *failure
 	resp  *http.Response
@@ -94,7 +97,7 @@ func (a *attempt) start() {
 func (a *attempt) begin() *failure {
 	c, conf := a.c, a.up.conf
 	if cause := context.Cause(a.ctx); cause != nil {
-		return a.interrupted(cause)
+		return interrupted(a.up.conf.Name, cause)
 	}
 	body, err := a.translate()
 	if err != nil {
@@ -110,7 +113,7 @@ func (a *attempt) begin() *failure {
 		return f
 	}
 	if err != nil {
-		return a.interrupted(err)
+		return interrupted(conf.Name, err)
 	}
 	a.leave = leave
 
@@ -155,7 +158,7 @@ func (a *attempt) translate() ([]byte, error) {
 		}
 		return c.info.Rewrite(edits...), nil
 	}
-	if len(c.header.Values("Anthropic-Beta")) > 0 {
+	if len(c.header.Values("Anthropic-Beta")) > 0 && !slices.Contains(c.route.MayDrop, "anthropic-beta") {
 		return nil, &chat.Unsupported{Path: "anthropic-beta", Why: "beta features cannot be translated for an " + to.Title() + " model"}
 	}
 	body, notes, err := codec.Request(c.format, to, c.body, codec.Options{
@@ -222,7 +225,13 @@ func (a *attempt) send(body []byte) *failure {
 	if c.info.Stream {
 		limit = c.route.StartTimeout
 	}
-	a.clock = time.AfterFunc(limit.D(), func() { a.cancel(errStart) })
+	a.clock = time.AfterFunc(limit.D(), func() {
+		if a.begun.Load() {
+			a.cancel(errIdle)
+		} else {
+			a.cancel(errStart)
+		}
+	})
 	now := time.Now()
 	c.update(func(r *history.Request) { r.Attempts[a.index].Sent = now.Sub(c.begin).Microseconds() })
 
@@ -269,15 +278,14 @@ func (g *Gateway) dress(req *http.Request, conf *config.Upstream, client http.He
 // broken turns an error of the connection into a failure.
 func (a *attempt) broken(err error) *failure {
 	if cause := context.Cause(a.ctx); cause != nil {
-		return a.interrupted(cause)
+		return interrupted(a.up.conf.Name, cause)
 	}
 	// The text of the error can contain the address, but never the key.
 	return failed(chat.Internal, "%s: %v", a.up.conf.Name, err)
 }
 
 // interrupted is for attempts that were ended from this side.
-func (a *attempt) interrupted(cause error) *failure {
-	name := a.up.conf.Name
+func interrupted(name string, cause error) *failure {
 	switch {
 	case errors.Is(cause, errStart):
 		return failed(chat.Timeout, "%s did not answer in time", name)
@@ -300,7 +308,7 @@ func (a *attempt) refused() *failure {
 		// Some servers repeat the key that they do not like.
 		body = bytes.ReplaceAll(body, []byte(conf.Key), []byte("[key removed]"))
 	}
-	f := &failure{fault: codec.DecodeFault(conf.Format, status, body), outcome: history.Failed, status: status, body: body}
+	f := &failure{fault: codec.DecodeFault(conf.Format, status, body), outcome: history.Failed, status: status, body: body, format: conf.Format}
 	f.cool = retryAfter(h, time.Now())
 	switch {
 	case status == 401 || status == 403:
@@ -466,6 +474,8 @@ func (a *attempt) end(outcome history.Outcome, message string) {
 	}
 	if a.tell != nil {
 		a.tell(now, a.verdict(outcome))
+	} else if a.clock != nil {
+		a.up.breaker.Report(now, a.verdict(outcome))
 	}
 	cost, estimated := a.cost()
 	if a.hold != nil {
@@ -487,6 +497,17 @@ func (a *attempt) end(outcome history.Outcome, message string) {
 		}
 		rec.Usage, rec.Cost, rec.Estimated = a.usage, cost, estimated
 	})
+}
+
+// commit is called when the answer of this attempt goes to the client.
+func (a *attempt) commit() {
+	a.clock.Stop()
+	a.begun.Store(true)
+	if state, _, _ := a.up.breaker.Look(time.Now()); state == limit.HalfOpen {
+		// The upstream is back. A long answer must not keep the others waiting.
+		a.tell(time.Now(), limit.Success)
+		a.tell = nil
+	}
 }
 
 // verdict is what the breaker learns.

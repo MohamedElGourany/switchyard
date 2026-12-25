@@ -114,3 +114,11 @@ func EncodeFault(f chat.Format, fault *chat.Fault, requestID string) (int, []byt
 	}
 	return openai.EncodeFault(fault)
 }
+
+// EncodeResponse writes a complete answer.
+func EncodeResponse(f chat.Format, res *chat.Response) ([]byte, error) {
+	if f == chat.Anthropic {
+		return anthropic.EncodeResponse(res)
+	}
+	return openai.EncodeResponse(res)
+}

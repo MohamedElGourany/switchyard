@@ -374,7 +374,7 @@ func TestStreamKeepsTheAnswer(t *testing.T) {
 				t.Fatalf("%s to %s\n got %+v\nwant %+v\n%s", from, to, got, res, out)
 			}
 
-			whole, err := encodeWhole(from, res)
+			whole, err := EncodeResponse(from, res)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -96,6 +96,14 @@ func (b *Breaker) once(f func(time.Time, Result)) func(time.Time, Result) {
 	}
 }
 
+// Report adds a result that comes after done has been called, such as a stream
+// that began well and broke off later.
+func (b *Breaker) Report(now time.Time, r Result) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.counted(now, r)
+}
+
 func (b *Breaker) probed(now time.Time, r Result) {
 	b.probing = false
 	switch r {
