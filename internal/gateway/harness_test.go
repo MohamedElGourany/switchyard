@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -291,15 +292,16 @@ func readAnswer(f chat.Format, resp *http.Response) answer {
 	return a
 }
 
-// last returns the record of the only or the latest request.
+// last returns the record of the request that arrived last. Records are written
+// after the answer, so their own order can differ by a hair.
 func (w *world) last() *history.Request {
 	w.t.Helper()
 	w.settle()
-	list := w.h.Recent(1, func(*history.Item) bool { return true })
+	list := w.h.Recent(50, func(*history.Item) bool { return true })
 	if len(list) == 0 {
 		w.t.Fatal("there is no record")
 	}
-	return list[0]
+	return slices.MaxFunc(list, func(a, b *history.Request) int { return a.Time.Compare(b.Time) })
 }
 
 func outcomes(r *history.Request) string {
