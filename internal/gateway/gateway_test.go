@@ -503,8 +503,11 @@ func TestCache(t *testing.T) {
 	}
 
 	for name, ask := range map[string]func() answer{
-		"another team":     func() answer { return w.ask(chat.Anthropic, "", body, true, "Authorization", "Bearer "+w.blue) },
-		"the other API":    func() answer { return w.ask(chat.OpenAI, "", body, true) },
+		"another team": func() answer { return w.ask(chat.Anthropic, "", body, true, "Authorization", "Bearer "+w.blue) },
+		"the other API": func() answer {
+			w.ask(chat.Anthropic, "", body, true, "Anthropic-Version", "")
+			return w.ask(chat.OpenAI, "", body, true)
+		},
 		"another version":  func() answer { return w.ask(chat.Anthropic, "", body, true, "Anthropic-Version", "2026-10-21") },
 		"another question": func() answer { return w.ask(chat.Anthropic, "", strings.Replace(body, `"x"`, `"y"`, 1), true) },
 		"skip":             func() answer { return w.ask(chat.Anthropic, "", body, true, "Switchyard-Cache", "skip") },
