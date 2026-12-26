@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switchyard</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<noscript>The dashboard needs JavaScript. The same data is at /admin/api/overview and /metrics.</noscript>
+
+<form id="login" hidden>
+  <h1>Switchyard</h1>
+  <label for="token">Admin token</label>
+  <input id="token" type="password" autocomplete="current-password" required>
+  <button>Sign in</button>
+  <p id="login-error" role="alert"></p>
+  <p class="soft">It is in the variable SWITCHYARD_ADMIN_TOKEN. Without that variable, the server prints a token when it starts.</p>
+</form>
+
+<div id="board" hidden>
+  <header>
+    <h1>Switchyard</h1>
+    <fieldset id="range">
+      <legend class="unseen">Time shown</legend>
+      <label><input type="radio" name="range" value="5m">5 minutes</label>
+      <label><input type="radio" name="range" value="1h" checked>1 hour</label>
+      <label><input type="radio" name="range" value="24h">24 hours</label>
+      <label><input type="radio" name="range" value="30d">30 days</label>
+    </fieldset>
+    <button id="logout" class="plain">Sign out</button>
+  </header>
+  <p id="problem" role="alert" hidden></p>
+
+  <main>
+    <section id="yard-section" aria-label="Traffic now">
+      <div id="yard"></div>
+    </section>
+
+    <section id="summary" aria-label="Summary">
+      <p id="spent"></p>
+      <p id="sentence"></p>
+    </section>
+
+    <section class="charts">
+      <div class="chart wide">
+        <div class="head">
+          <h2>Spending</h2>
+          <fieldset id="split">
+            <legend class="unseen">Split by</legend>
+            <label><input type="radio" name="split" value="team" checked>by team</label>
+            <label><input type="radio" name="split" value="key">by key</label>
+            <label><input type="radio" name="split" value="model">by model</label>
+          </fieldset>
+        </div>
+        <div id="spend-chart"></div>
+      </div>
+      <div class="chart">
+        <div class="head"><h2>Time to the first byte</h2></div>
+        <div id="first-chart"></div>
+      </div>
+      <div class="chart">
+        <div class="head"><h2>Time to the complete answer</h2></div>
+        <div id="total-chart"></div>
+      </div>
+      <div class="chart">
+        <div class="head"><h2>Trouble</h2></div>
+        <div id="trouble-chart"></div>
+      </div>
+    </section>
+
+    <section class="pair">
+      <div>
+        <h2>Budgets</h2>
+        <div id="budgets"></div>
+      </div>
+      <div>
+        <h2>Who used what</h2>
+        <div id="groups"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="head">
+        <h2>Requests</h2>
+        <fieldset id="show">
+          <legend class="unseen">Which requests</legend>
+          <label><input type="radio" name="show" value="all" checked>all</label>
+          <label><input type="radio" name="show" value="problems">with trouble</label>
+          <label><input type="radio" name="show" value="failed">not answered</label>
+        </fieldset>
+        <label class="select">Team <select id="team"><option value="">all teams</option></select></label>
+      </div>
+      <div id="requests"></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="detail" aria-labelledby="detail-title">
+  <div class="head">
+    <h2 id="detail-title"></h2>
+    <button id="detail-close" class="plain">Close</button>
+  </div>
+  <div id="detail-body"></div>
+</dialog>
+<div id="tip" role="status" hidden></div>
+</body>
+</html>

@@ -197,7 +197,7 @@ func TestGateLosesNoPlace(t *testing.T) {
 }
 
 func TestBreaker(t *testing.T) {
-	b := NewBreaker(BreakerConfig{Window: 10 * time.Second, MinRequests: 4, FailPercent: 50, OpenFor: 5 * time.Second})
+	b := NewBreaker(BreakerConfig{Window: 10 * time.Second, MinRequests: 4, FailPercent: 50, OpenFor: 5 * time.Second, MaxOpenFor: time.Minute})
 	now := t0
 	send := func(r Result) {
 		t.Helper()

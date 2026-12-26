@@ -132,6 +132,7 @@ type Item struct {
 	Input     int64
 	Output    int64
 	Cost      money.Amount
+	Unsure    money.Amount // the part of the cost that no provider confirmed
 	Attempts  []Short
 	id        string
 	pos       journal.Pos
@@ -265,6 +266,9 @@ func (h *History) add(r *Request, p journal.Pos, stored bool) {
 	}
 	for _, a := range r.Attempts {
 		it.Attempts = append(it.Attempts, Short{h.name(a.Model), h.name(a.Upstream), h.name(a.Kind), Outcome(h.name(string(a.Outcome))), a.Cost})
+		if a.Estimated {
+			it.Unsure = money.Add(it.Unsure, a.Cost)
+		}
 	}
 	if !stored {
 		it.forgotten = r

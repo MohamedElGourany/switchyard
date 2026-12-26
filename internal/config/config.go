@@ -68,7 +68,8 @@ type Breaker struct {
 	Window      Duration `json:"window"`
 	MinRequests int      `json:"min_requests"`
 	FailPercent int      `json:"fail_percent"`
-	OpenFor     Duration `json:"open_for"`
+	OpenFor     Duration `json:"open_for"` // doubles with every failed probe
+	MaxOpenFor  Duration `json:"max_open_for"`
 }
 
 // Model is one model at one upstream, with its price.
@@ -357,6 +358,7 @@ func (u *Upstream) check(k *checker, at string, getenv func(string) string) {
 	orDefault(&u.Breaker.MinRequests, 5)
 	orDefault(&u.Breaker.FailPercent, 50)
 	orDefault(&u.Breaker.OpenFor, Duration(5*time.Second))
+	orDefault(&u.Breaker.MaxOpenFor, Duration(time.Minute))
 	if u.MaxConcurrent < 1 || u.Breaker.MinRequests < 1 || u.Breaker.FailPercent < 1 || u.Breaker.FailPercent > 100 {
 		k.add("%s: max_concurrent, min_requests and fail_percent must be positive, the last at most 100", at)
 	}

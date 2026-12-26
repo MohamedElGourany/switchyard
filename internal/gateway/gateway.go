@@ -107,7 +107,7 @@ func (g *Gateway) Configure(conf *config.Config) {
 	next := &state{conf: conf, upstreams: map[string]*upstream{}}
 	old := g.state.Load()
 	for name, u := range conf.Upstreams {
-		b := limit.BreakerConfig{Window: u.Breaker.Window.D(), MinRequests: u.Breaker.MinRequests, FailPercent: u.Breaker.FailPercent, OpenFor: u.Breaker.OpenFor.D()}
+		b := limit.BreakerConfig{Window: u.Breaker.Window.D(), MinRequests: u.Breaker.MinRequests, FailPercent: u.Breaker.FailPercent, OpenFor: u.Breaker.OpenFor.D(), MaxOpenFor: u.Breaker.MaxOpenFor.D()}
 		if old != nil && old.upstreams[name] != nil && old.upstreams[name].conf.URL == u.URL {
 			was := old.upstreams[name]
 			was.gate.Resize(u.MaxConcurrent)

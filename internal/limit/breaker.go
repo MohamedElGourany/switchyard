@@ -19,10 +19,9 @@ type BreakerConfig struct {
 	Window      time.Duration // how far back failures count
 	MinRequests int           // fewer results than this prove nothing
 	FailPercent int
-	OpenFor     time.Duration // doubles with every failed probe, up to one minute
+	OpenFor     time.Duration // doubles with every failed probe
+	MaxOpenFor  time.Duration // but not beyond this
 }
-
-const maxOpen = time.Minute
 
 // Breaker stops requests to an upstream that keeps failing.
 type Breaker struct {
@@ -112,7 +111,7 @@ func (b *Breaker) probed(now time.Time, r Result) {
 		b.openFor = b.conf.OpenFor
 		b.slots = [10]struct{ ok, failed int }{}
 	case Failure:
-		b.openFor = min(2*b.openFor, max(maxOpen, b.conf.OpenFor))
+		b.openFor = min(2*b.openFor, max(b.conf.MaxOpenFor, b.conf.OpenFor))
 		b.state, b.until = Open, now.Add(b.openFor)
 	}
 	// After Unknown, the next request is the probe.
