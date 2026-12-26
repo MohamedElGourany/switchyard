@@ -340,7 +340,7 @@ func (c *call) relay(p reply, r *http.Request, a *attempt, lead *cache.Lead) sen
 		// It is too late for another attempt: the client has half of this answer.
 		// The error says so, in the way that the SDKs understand.
 		a.fail = f
-		a.end(history.Failed, f.fault.Message)
+		a.end(history.Failed, f.explain())
 		a.out, _ = codec.NewStreamEncoder(c.format, 0, false).Encode(a.out, chat.Event{Kind: chat.EventFault, Fault: f.fault})
 		write(true)
 		out.outcome, out.message = history.Failed, f.fault.Message

@@ -109,6 +109,10 @@ func TestUsageChunkOnlyIfWanted(t *testing.T) {
 	if r := w.last(); r.Usage.Output != 12 {
 		t.Errorf("the record needs it anyway: %+v", r.Usage)
 	}
+	w.ask(chat.OpenAI, "", fmt.Sprintf(body, `,"stream_options":{"include_obfuscation":false}`), true)
+	if sent := string(*w.b.LastBody.Load()); !strings.Contains(sent, `"stream_options":{"include_obfuscation":false,"include_usage":true}`) {
+		t.Errorf("the other options were lost: %s", sent)
+	}
 	got = w.ask(chat.OpenAI, "", fmt.Sprintf(body, `,"stream_options":{"include_usage":true}`), true)
 	if !strings.Contains(got.body, `"prompt_tokens"`) {
 		t.Errorf("the client asked for the usage: %s", got.body)
@@ -245,6 +249,24 @@ func TestNoClientSeesAMixture(t *testing.T) {
 	reported := money.Amount(1000*(w.a.Input.Load()+w.b.Input.Load()+w.c.Input.Load()) + 10_000*(w.a.Output.Load()+w.b.Output.Load()+w.c.Output.Load()))
 	if booked < reported {
 		t.Errorf("booked %s, but the providers count %s", booked, reported)
+	}
+}
+
+// An upstream can open a stream and fail before it has said anything. Nothing of
+// that may reach the client, and another attempt is still possible.
+func TestFailsAfterTheStreamWasOpened(t *testing.T) {
+	for name, p := range map[string]fake.Plan{"error": {ErrorAfter: 1}, "cut": {CutAfter: 1}, "silence": {Pace: time.Hour}} {
+		for _, f := range both {
+			w := newWorld(t, func(c obj) { c["routes"].(obj)["ab"].(obj)["start_timeout"] = "100ms" })
+			w.a.Plan = always(p)
+			got := w.ask(f, "ab", "", true)
+			if !got.done || !strings.HasPrefix(got.text, "b-") || strings.Contains(got.body, "real-a") {
+				t.Errorf("%s, %s: %+v", name, f, got)
+			}
+			if o := outcomes(w.last()); o != "first ma failed, failover mb ok" {
+				t.Errorf("%s, %s: %s", name, f, o)
+			}
+		}
 	}
 }
 
@@ -482,6 +504,7 @@ func TestCache(t *testing.T) {
 
 	for name, ask := range map[string]func() answer{
 		"another team":     func() answer { return w.ask(chat.Anthropic, "", body, true, "Authorization", "Bearer "+w.blue) },
+		"the other API":    func() answer { return w.ask(chat.OpenAI, "", body, true) },
 		"another version":  func() answer { return w.ask(chat.Anthropic, "", body, true, "Anthropic-Version", "2026-10-21") },
 		"another question": func() answer { return w.ask(chat.Anthropic, "", strings.Replace(body, `"x"`, `"y"`, 1), true) },
 		"skip":             func() answer { return w.ask(chat.Anthropic, "", body, true, "Switchyard-Cache", "skip") },

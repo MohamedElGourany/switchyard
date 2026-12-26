@@ -333,6 +333,17 @@ func (in *Info) Estimate() int64 {
 	return max((in.Size-overhead)/4, 1) + 1000*in.Images
 }
 
+// WithUsage returns the options of a stream with the request for the usage in it.
+func (in *Info) WithUsage() []byte {
+	opts := map[string]jsontext.Value{}
+	if v := in.member("stream_options"); v != nil && v.Kind() == '{' {
+		_ = json.Unmarshal(v, &opts) // It was read before.
+	}
+	opts["include_usage"] = jsontext.Value("true")
+	b, _ := json.Marshal(opts, json.Deterministic(true))
+	return b
+}
+
 // Edit sets a member of the outermost object to a new value.
 type Edit struct {
 	Name  string

@@ -24,6 +24,7 @@ export function detail(body, r) {
   fact("Cost", money(r.cost) + (r.estimated ? ", partly an upper bound or an estimate, because a provider did not say" : ""));
   for (const n of r.notes || []) fact("Changed", n);
   fact("Request", r.id);
+  fact("At the provider", attempts.filter((a) => a.request_id).map((a) => a.request_id).join(", "));
   body.replaceChildren(facts);
 
   if (attempts.length) {

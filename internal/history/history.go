@@ -72,6 +72,7 @@ type Attempt struct {
 	Outcome   Outcome      `json:"outcome"`
 	Status    int          `json:"status,omitzero"`
 	Message   string       `json:"message,omitzero"`
+	RequestID string       `json:"request_id,omitzero"` // the provider's own, for its support
 	Usage     chat.Usage   `json:"usage"`
 	Reserved  money.Amount `json:"reserved,omitzero"`
 	Cost      money.Amount `json:"cost"`

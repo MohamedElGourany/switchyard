@@ -44,11 +44,19 @@ type failure struct {
 	again   bool          // also at the same model
 	cool    time.Duration // the model asked for this much rest
 	outcome history.Outcome
+	detail  string // for the operator only
 
 	// The answer of the upstream, for clients that speak the same format.
 	status int
 	body   []byte
 	format chat.Format
+}
+
+func (f *failure) explain() string {
+	if f.detail != "" {
+		return f.fault.Message + ": " + f.detail
+	}
+	return f.fault.Message
 }
 
 func failed(kind chat.FaultKind, format string, args ...any) *failure {
@@ -90,7 +98,7 @@ type attempt struct {
 // then either has a failure and is over, or it is ready to be committed.
 func (a *attempt) start() {
 	if a.fail = a.begin(); a.fail != nil {
-		a.end(a.fail.outcome, a.fail.fault.Message)
+		a.end(a.fail.outcome, a.fail.explain())
 	}
 }
 
@@ -146,7 +154,7 @@ func (a *attempt) translate() ([]byte, error) {
 		if to == chat.OpenAI && c.info.Stream && !c.info.IncludeUsage {
 			// Without it, the provider would not say what the answer cost. The extra
 			// chunk is taken out again on the way back.
-			edits = append(edits, inspect.Edit{Name: "stream_options", Value: []byte(`{"include_usage":true}`)})
+			edits = append(edits, inspect.Edit{Name: "stream_options", Value: c.info.WithUsage()})
 		}
 		if to == chat.OpenAI && c.info.MaxTokens == 0 && a.model.DefaultOutput < a.model.MaxOutput {
 			limit := "max_completion_tokens"
@@ -240,7 +248,14 @@ func (a *attempt) send(body []byte) *failure {
 		return a.broken(err)
 	}
 	a.resp = resp
-	c.update(func(r *history.Request) { r.Attempts[a.index].Status = resp.StatusCode })
+	c.update(func(r *history.Request) {
+		rec := &r.Attempts[a.index]
+		rec.Status = resp.StatusCode
+		if rec.RequestID = resp.Header.Get("Request-Id"); rec.RequestID == "" {
+			rec.RequestID = resp.Header.Get("X-Request-Id")
+		}
+		rec.RequestID = trim(rec.RequestID, 200)
+	})
 	if resp.StatusCode != http.StatusOK {
 		return a.refused()
 	}
@@ -280,8 +295,13 @@ func (a *attempt) broken(err error) *failure {
 	if cause := context.Cause(a.ctx); cause != nil {
 		return interrupted(a.up.conf.Name, cause)
 	}
-	// The text of the error can contain the address, but never the key.
-	return failed(chat.Internal, "%s: %v", a.up.conf.Name, err)
+	what := "could not be reached"
+	if a.resp != nil {
+		what = "broke the connection"
+	}
+	f := failed(chat.Internal, "%s %s", a.up.conf.Name, what)
+	f.detail = err.Error() // It names addresses, which clients need not know.
+	return f
 }
 
 // interrupted is for attempts that were ended from this side.
