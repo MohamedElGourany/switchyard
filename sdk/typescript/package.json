@@ -1,0 +1,17 @@
+{
+  "name": "switchyard-sdk-tests",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "node --test sdk.test.ts"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@types/node": "^22.0.0",
+    "openai": "7.82.1",
+    "typescript": "^5.9.0",
+    "zod": "^4.0.0"
+  }
+}
