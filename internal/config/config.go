@@ -166,8 +166,6 @@ func (d *Duration) UnmarshalText(b []byte) error {
 	return err
 }
 
-func (d Duration) MarshalText() ([]byte, error) { return []byte(time.Duration(d).String()), nil }
-
 // Amount and Price are written as a number or as a string. Neither passes
 // through floating point.
 type Amount money.Amount

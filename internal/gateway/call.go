@@ -15,9 +15,6 @@ import (
 	"github.com/MohamedElGourany/switchyard/internal/inspect"
 	"github.com/MohamedElGourany/switchyard/internal/limit"
 	"github.com/MohamedElGourany/switchyard/internal/redact"
-	"github.com/MohamedElGourany/switchyard/internal/sse"
-
-	"github.com/MohamedElGourany/switchyard/internal/openai"
 )
 
 // call is one request of a client.
@@ -93,8 +90,6 @@ func (c *call) keepText(a *attempt, e chat.Event) {
 	}
 }
 
-func openaiUsageOnly(ev sse.Event) bool { return openai.UsageOnly(ev) }
-
 // candidate is a model of the route, as seen by one call.
 type candidate struct {
 	model *config.Model
@@ -139,7 +134,7 @@ func (c *call) answer(ctx context.Context) (*attempt, *failure) {
 		}
 	}()
 
-	var last *failure
+	var last, final *failure
 	attempts := 0
 	launch := func(cd *candidate, kind string) {
 		attempts++
@@ -208,24 +203,30 @@ func (c *call) answer(ctx context.Context) (*attempt, *failure) {
 				last = f
 			}
 			if !f.next {
-				return nil, f // For example a request that no provider would take.
+				final = f // For example a request that the provider calls invalid.
 			}
 			cd.out = cd.out || !f.again
 			cd.ready = time.Now().Add(backoff(cd.tries))
-			if len(running) > 0 || pause != nil {
-				continue // A hedge is under way, or the next attempt is planned.
+			if len(running) > 0 {
+				continue // The other one may still do better.
+			}
+			if final != nil {
+				return nil, final
+			}
+			if pause != nil {
+				continue // The next attempt is planned.
 			}
 			if !advance() {
 				return nil, c.nothing(candidates, last)
 			}
 		case <-pause:
 			pause = nil
-			if !advance() && len(running) == 0 {
+			if final == nil && !advance() && len(running) == 0 {
 				return nil, c.nothing(candidates, last)
 			}
 		case <-hedge:
 			hedge = nil
-			if len(running) != 1 || attempts >= c.route.MaxAttempts {
+			if len(running) != 1 || attempts >= c.route.MaxAttempts || final != nil {
 				continue
 			}
 			for _, cd := range candidates {

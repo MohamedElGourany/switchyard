@@ -26,6 +26,7 @@ import (
 	"github.com/MohamedElGourany/switchyard/internal/inspect"
 	"github.com/MohamedElGourany/switchyard/internal/limit"
 	"github.com/MohamedElGourany/switchyard/internal/money"
+	"github.com/MohamedElGourany/switchyard/internal/openai"
 	"github.com/MohamedElGourany/switchyard/internal/sse"
 )
 
@@ -464,7 +465,7 @@ func (a *attempt) step() (began, done bool, f *failure) {
 	}
 	a.complete = a.dec.HasUsage()
 	if a.enc == nil && !done {
-		hide := a.c.format == chat.OpenAI && !a.c.info.IncludeUsage && a.dec.HasUsage() && openaiUsageOnly(ev)
+		hide := a.c.format == chat.OpenAI && !a.c.info.IncludeUsage && a.dec.HasUsage() && openai.UsageOnly(ev)
 		if !hide {
 			a.out = append(a.out, ev.Raw...)
 		}

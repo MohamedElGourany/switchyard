@@ -103,7 +103,6 @@ type overviewData struct {
 	Buckets []bucket           `json:"buckets"`
 	Total   sums               `json:"total"`
 	By      map[string][]group `json:"by"` // "team", "key", "model"
-	Reasons []reason           `json:"reasons"`
 }
 
 type sums struct {
@@ -134,13 +133,6 @@ type group struct {
 	Name string `json:"name"`
 	sums
 	Costs []money.Amount `json:"costs"` // per bucket
-}
-
-// reason counts why attempts at an upstream did not work.
-type reason struct {
-	Upstream string `json:"upstream"`
-	Outcome  string `json:"outcome"`
-	Count    int    `json:"count"`
 }
 
 // steps are the ranges that the dashboard offers, with 30 to 60 buckets each.
@@ -186,9 +178,8 @@ func (a *Admin) overview(w http.ResponseWriter, r *http.Request) {
 func summarize(items []*history.Item, now time.Time, span, step time.Duration) overviewData {
 	n := int(span / step)
 	from := now.Add(-span).Truncate(step).Add(step)
-	d := overviewData{From: from, Step: int64(step / time.Second), Buckets: make([]bucket, n), By: map[string][]group{}, Reasons: []reason{}}
+	d := overviewData{From: from, Step: int64(step / time.Second), Buckets: make([]bucket, n), By: map[string][]group{}}
 	groups := map[string]map[string]*group{"team": {}, "key": {}, "model": {}}
-	reasons := map[reason]int{}
 	for _, it := range items {
 		i := int(it.Time.Sub(from) / step)
 		if it.Time.Before(from) || i >= n {
@@ -216,9 +207,6 @@ func summarize(items []*history.Item, now time.Time, span, step time.Duration) o
 		models := map[string]money.Amount{}
 		for _, at := range it.Attempts {
 			models[at.Model] += at.Cost
-			if at.Outcome != history.OK {
-				reasons[reason{Upstream: at.Upstream, Outcome: string(at.Outcome)}]++
-			}
 		}
 		for name, cost := range models {
 			in("model", name, cost)
@@ -237,13 +225,6 @@ func summarize(items []*history.Item, now time.Time, span, step time.Duration) o
 		slices.SortFunc(list, func(a, b group) int { return cmp.Or(cmp.Compare(b.Cost, a.Cost), cmp.Compare(a.Name, b.Name)) })
 		d.By[dim] = list
 	}
-	for r, n := range reasons {
-		r.Count = n
-		d.Reasons = append(d.Reasons, r)
-	}
-	slices.SortFunc(d.Reasons, func(a, b reason) int {
-		return cmp.Or(cmp.Compare(a.Upstream, b.Upstream), cmp.Compare(b.Count, a.Count))
-	})
 	return d
 }
 

@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/MohamedElGourany/switchyard/internal/config"
@@ -158,12 +157,4 @@ func dump(args []string, out, errs io.Writer) error {
 	}
 	fmt.Fprintf(errs, "%d records in %d files. %d bytes at the end were not a record.\n", rep.Records, rep.Segments, rep.Cut)
 	return j.Close()
-}
-
-// short makes room in tables.
-func short(s string, n int) string {
-	if len(s) <= n {
-		return s + strings.Repeat(" ", n-len(s))
-	}
-	return s[:n-1] + "…"
 }

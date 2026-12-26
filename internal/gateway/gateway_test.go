@@ -349,6 +349,19 @@ func TestHedge(t *testing.T) {
 	}
 }
 
+// The parallel attempt can fail for reasons that say nothing about the first one.
+func TestHedgeThatIsRefusedDoesNoHarm(t *testing.T) {
+	w := newWorld(t, func(c obj) { c["routes"].(obj)["ab"].(obj)["hedge_after"] = "20ms" })
+	w.a.Plan = always(fake.Plan{Delay: 150 * time.Millisecond})
+	w.b.Plan = always(fake.Plan{Status: 400})
+	if got := w.ask(chat.Anthropic, "ab", "", true); !got.done || !strings.HasPrefix(got.text, "a-") {
+		t.Errorf("got %+v", got)
+	}
+	if o := outcomes(w.last()); o != "first ma ok, hedge mb failed" {
+		t.Errorf("got %s", o)
+	}
+}
+
 func TestClientGoesAway(t *testing.T) {
 	for _, mode := range []string{"reserve", "estimate"} {
 		w := newWorld(t, func(c obj) { c["unknown_cost"] = mode })

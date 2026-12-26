@@ -1,4 +1,4 @@
-import { clock, count, el, hideTip, showTip, svg } from "./util.js";
+import { clock, el, hideTip, showTip, svg } from "./util.js";
 
 const pad = { left: 52, right: 10, top: 10, bottom: 24 };
 
@@ -144,5 +144,3 @@ export function colour(dimension, name) {
   const slot = taken.get(name);
   return slot <= 5 ? `var(--s${slot})` : null; // the sixth is part of "others"
 }
-
-export { count };
