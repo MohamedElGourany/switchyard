@@ -3,7 +3,7 @@
 // an upstream shows whether it is open for traffic.
 import { el, plural, svg } from "./util.js";
 
-const row = 64, top = 30, maxTeams = 7;
+const top = 30, maxTeams = 7;
 const states = { closed: "clear", open: "stopped", "half-open": "being tested" };
 
 let drawn = "";
@@ -24,15 +24,15 @@ export function yard(root, data) {
 function draw(root, data, teams, W) {
   const ups = data.upstreams;
   const rows = Math.max(teams.length, ups.length);
+  const small = W < 640, row = small ? 82 : 64;
   const H = rows * row + 10;
-  const small = W < 640;
   const yOf = (i, n) => top + ((rows - n) * row) / 2 + i * row + 14;
   const mid = top + ((rows - 1) * row) / 2 + 14;
   const half = ((rows - 1) * row) / 2;
   // Where the ladders meet the main line, and where the upstream tracks begin.
   const inX = Math.max(W * (small ? 0.3 : 0.3), (small ? 92 : 170) + half * 0.8);
   const outX = small ? inX + 26 : W * 0.5;
-  const slope = small ? 0.45 : 0.8;
+  const slope = small ? 0.35 : 0.8;
   const upX = outX + half * slope + (small ? 8 : 20);
 
   const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img" });
@@ -70,9 +70,10 @@ function draw(root, data, teams, W) {
     const lamp = svg("circle", { class: "lamp", cx: lampX, cy: y - 21, r: 7 });
     g.append(svg("path", { class: "post", d: `M${lampX} ${y - 14}V${y - 4}` }), lamp);
     g.append(svg("text", { x: lampX + 15, y: y - 14, class: "name" }, u.name));
-    const state = svg("text", { x: W, y: y - 14, class: "note", "text-anchor": "end" });
+    // On a phone there is no room beside the name.
+    const state = svg("text", { x: W, y: small ? y + 41 : y - 14, class: "note", "text-anchor": "end" });
     const note = svg("text", { x: W, y: y + 23, class: "note", "text-anchor": "end" });
-    const shown = Math.min(u.places, small ? 8 : 16), berths = [];
+    const shown = Math.min(u.places, small ? 6 : 16), berths = [];
     for (let b = 0; b < shown; b++) {
       const r = svg("rect", { class: "berth", x: upX + b * 13, y: y + 12, width: 9, height: 9 });
       berths.push(r);
