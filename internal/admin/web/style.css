@@ -100,7 +100,7 @@ svg text { font-family: inherit; font-size: 16px; fill: var(--ink); }
 .lamp.open { fill: var(--stop); }
 .post { stroke: var(--track); stroke-width: 2.5; }
 
-#summary { display: grid; grid-template-columns: auto 1fr; gap: 4px 28px; align-items: end; border-top: 1px solid var(--line); padding-top: 18px; }
+#summary { display: grid; grid-template-columns: auto 1fr; gap: 4px 28px; align-items: start; border-top: 1px solid var(--line); padding-top: 18px; }
 #spent { font-size: 52px; font-weight: 600; line-height: 1; }
 #sentence { max-width: 62ch; }
 

@@ -241,7 +241,11 @@ async function open(id) {
 
 const follow = () => opened.running && open(opened.id);
 $("detail-close").addEventListener("click", () => $("detail").close());
-$("detail").addEventListener("close", () => (opened = null));
+$("detail").addEventListener("close", () => {
+  // The table was drawn again meanwhile, so the browser cannot find the way back.
+  if (opened) document.querySelector(`button[data-id="${CSS.escape(opened.id)}"]`)?.focus({ preventScroll: true });
+  opened = null;
+});
 $("detail").addEventListener("click", (e) => { if (e.target === $("detail")) $("detail").close(); });
 
 start();

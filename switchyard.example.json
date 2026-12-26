@@ -34,7 +34,7 @@
     },
     "gpt": {
       "upstream": "openai",
-      "model": "gpt-5.6",
+      "model": "gpt-5.6-terra",
       "context_tokens": 400000,
       "max_output_tokens": 128000,
       "default_output_tokens": 8192,
@@ -49,7 +49,7 @@
       // What may be left out when a request has to be translated for the second one.
       "may_drop": ["cache_control", "thinking", "top_k"]
     },
-    "gpt-5.6": { "try": ["gpt"] }
+    "gpt-5.6-terra": { "try": ["gpt"] }
   },
 
   "teams": {

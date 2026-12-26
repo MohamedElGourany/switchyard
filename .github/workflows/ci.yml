@@ -1,0 +1,54 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false # there are no dependencies
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - name: fuzz
+        run: |
+          go test ./internal/sse -fuzz FuzzReader -fuzztime 20s
+          go test ./internal/codec -fuzz FuzzRequest -fuzztime 20s
+          go test ./internal/codec -fuzz FuzzStream -fuzztime 20s
+          go test ./internal/inspect -fuzz FuzzRewrite -fuzztime 20s
+      - name: demo
+        run: go run ./cmd/switchyard demo -seconds 40
+  sdks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Python
+        working-directory: sdk/python
+        run: |
+          pip install -r requirements.txt
+          mypy --strict test_sdk.py
+          pytest -q test_sdk.py
+      - name: TypeScript
+        working-directory: sdk/typescript
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
